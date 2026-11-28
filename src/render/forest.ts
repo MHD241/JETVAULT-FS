@@ -3,7 +3,6 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { World } from '../world/world';
 import { LC } from '../world/world';
 
@@ -12,12 +11,6 @@ const hash = (a: number, b: number, s = 0) => {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
-function paint(g: THREE.BufferGeometry, r: number, gr: number, b: number) {
-  const ng = g.index ? g.toNonIndexed() : g, n = ng.getAttribute('position').count, c = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { c[i * 3] = r; c[i * 3 + 1] = gr; c[i * 3 + 2] = b; }
-  ng.setAttribute('color', new THREE.BufferAttribute(c, 3)); ng.deleteAttribute('uv'); return ng;
-}
-
 export class Forest {
   readonly group = new THREE.Group();
   count = 0;
@@ -43,14 +36,7 @@ export class Forest {
     };
     mat.onBeforeCompile = this.aerial;
     this.mat = mat;
-    const trunk = () => paint(new THREE.CylinderGeometry(0.22, 0.38, 3.4, 5).translate(0, 1.7, 0), 0.22, 0.16, 0.10);
-    this.conifer = mergeGeometries([trunk(),
-      paint(new THREE.ConeGeometry(2.6, 6.5, 7).translate(0, 5.6, 0), 0.06, 0.14, 0.08),
-      paint(new THREE.ConeGeometry(2.0, 5.5, 7).translate(0, 8.9, 0), 0.05, 0.13, 0.07),
-      paint(new THREE.ConeGeometry(1.3, 4.5, 7).translate(0, 12.0, 0), 0.045, 0.12, 0.065)])!;
-    this.broad = mergeGeometries([trunk(),
-      paint(new THREE.IcosahedronGeometry(3.6, 1).scale(1, 0.85, 1).translate(0, 7.0, 0), 0.10, 0.19, 0.06),
-      paint(new THREE.IcosahedronGeometry(2.4, 1).translate(1.6, 8.6, 0.8), 0.12, 0.22, 0.07)])!;
+    this.conifer = new THREE.BufferGeometry(); this.broad = new THREE.BufferGeometry();
     this.group.name = 'forest';
     // "Tree low poly lowpoly" by 00amza (CC BY 4.0): replaces the plain cone / blob trees once it has loaded
     if (typeof document !== 'undefined') new GLTFLoader().load('./models/tree.glb', (g) => {
@@ -102,6 +88,7 @@ export class Forest {
 
   /** Re-centre when the camera has moved far enough. */
   update(cam: THREE.Vector3) {
+    if (!this.texMat) return;   // the tree model has not loaded yet
     if (Math.hypot(cam.x - this.cx, cam.z - this.cz) < 450) return;
     this.cx = cam.x; this.cz = cam.z;
     for (const m of this.meshes) { this.group.remove(m); m.dispose(); }

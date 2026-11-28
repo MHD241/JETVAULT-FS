@@ -51,7 +51,7 @@ import { LoadedPatch } from './world/world';
 import { JetBridges } from './render/jetBridges';
 import { CrashFx } from './render/crashFx';
 import { Buggy, launchPoints, nearestLaunchPoint, LaunchPoint, BUGGY_MAX_SPEED } from './sim/buggy';
-import { TreeField, FieldScenery, BuggyModel } from './render/gliderField';
+import { FieldScenery, BuggyModel } from './render/gliderField';
 import { GroundVehicles } from './render/groundVehicles';
 import { Grade } from './render/grade';
 import { Forest } from './render/forest';
@@ -650,11 +650,6 @@ class App implements MenuHost {
     let gateStands: { east: number; north: number; heading: number }[] = [];
     let scenery: FieldScenery | undefined;
     {
-      // trees from the land-cover map around every airport (kept off runways and building footprints)
-      const segs = airport.runways.map((rw): [number, number, number, number] => [rw.ends[0].x, rw.ends[0].y, rw.ends[1].x, rw.ends[1].y]);
-      const trees = new TreeField(this.world, ((c) => ({ e: c.x, n: c.y }))(airportCentre(airport)), airport.icao === 'EGPM' ? 2400 : 3200, lp.buildings, segs, airport.icao === 'EGPM' ? 16 : 20);
-      extras.push(trees.group);
-      this.scene.add(trees.group);
       gateStands = findGateSites(airport.gates ?? [], lp.buildings).map((s) => ({ east: s.stand[0], north: s.stand[1], heading: (s.stand[2] * Math.PI) / 180 }));
       const sites = gateStands;
       ar.addLeadIns(gateStands);
