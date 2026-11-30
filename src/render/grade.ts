@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
@@ -45,6 +46,7 @@ const GradeShader = {
 export class Grade {
   readonly composer: EffectComposer;
   private pass: ShaderPass;
+  private fxaa: ShaderPass;
   private ao: GTAOPass | null = null;
   private bloom: UnrealBloomPass | null = null;
   enabled = true;
@@ -71,11 +73,15 @@ export class Grade {
     this.pass = new ShaderPass(GradeShader);
     this.composer.addPass(this.pass);
     this.composer.addPass(new OutputPass());
+    // edge smoothing on the finished picture: catches the shimmering that MSAA misses (thin lines, alpha-tested trees, shader edges)
+    this.fxaa = new ShaderPass(FXAAShader);
+    this.fxaa.uniforms.resolution.value.set(1 / (size.x * pr), 1 / (size.y * pr));
+    this.composer.addPass(this.fxaa);
   }
   /** Effects budget: 'min' = grading only, 'mid' = same as min while bloom is off, 'full' = + ambient occlusion. */
   setQuality(fx: 'min' | 'mid' | 'full') { if (this.ao) this.ao.enabled = fx === 'full'; if (this.bloom) this.bloom.enabled = fx !== 'min'; }
   setCamera(camera: THREE.Camera) { (this.composer.passes[0] as RenderPass).camera = camera; if (this.ao) this.ao.camera = camera as THREE.PerspectiveCamera; }
-  setSize(w: number, h: number) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
+  setSize(w: number, h: number) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); const pr = this.renderer.getPixelRatio(); this.fxaa.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); }
   set(night: number, strength = 1, sunUv?: THREE.Vector3) {
     const u = this.pass.uniforms;
     if (sunUv) (u.uSunUv.value as THREE.Vector3).copy(sunUv);
