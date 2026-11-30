@@ -52,7 +52,7 @@ export class Forest {
         map ??= (m.material as THREE.MeshStandardMaterial).map;
       });
       if (geos.length < 2 || !map) return;
-      const tm = new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide });
+      const tm = new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide });
       tm.onBeforeCompile = this.aerial;
       this.texMat = tm; this.conifer = geos[0]; this.broad = geos[1];
       this.cx = 1e9; this.cz = 1e9;

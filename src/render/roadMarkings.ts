@@ -54,7 +54,7 @@ export function buildRoadMarkings(pts: [number, number][], cls: string, heightAt
 
 /** The widths the road texture is drawn with (airportMesh.buildRoadOverlay), so the test matches what is seen. */
 export const DRAWN_WIDTH: Record<string, number> = { motorway: 32, trunk: 24, primary: 17, secondary: 13, tertiary: 10.5, residential: 8.5, unclassified: 7.5, living_street: 6.5, service: 5.5 };
-const CELL = 400, RADIUS = 450, REBUILD = 120, MAX_VERTS = 400000, HIDE_AGL = 500;
+const CELL = 400, RADIUS = 200, REBUILD = 60, MAX_VERTS = 400000, HIDE_AGL = 200;
 
 export class RoadMarkings {
   readonly group = new THREE.Group();

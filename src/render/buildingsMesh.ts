@@ -56,6 +56,7 @@ float bh(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453)
 float gWin;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 gWin = 0.0;
+vec3 baseCol = diffuseColor.rgb;
 float fwd = length(fwidth(vWall.xy));
 float fine = 1.0 - smoothstep(0.12, 0.45, fwd);                 // fine detail (brick courses, stone joints) fades out with distance so it never shimmers
 if (vWall.z > 4.5) {
@@ -109,7 +110,9 @@ if (vWall.z > 4.5) {
   float win = step(0.25, f.x) * step(f.x, 0.75) * step(0.3, f.y) * step(f.y, 0.78) * step(1.0, vWall.y);
   gWin = win * step(0.85, bh(floor(cell) + floor(vWall.x / 97.0)));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.06, 0.07), win * 0.85);
-}`)
+}
+// windows and facade pattern smaller than a pixel: settle to their average colour so walls do not shimmer
+diffuseColor.rgb = mix(diffuseColor.rgb, baseCol * 0.8, smoothstep(0.3, 1.2, length(fwidth(vWall.xy))));`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.15, gWin);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
