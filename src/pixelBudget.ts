@@ -2,7 +2,7 @@
 // resolution scale that backs off when the frame rate is low and recovers when it is high.
 
 /** Pixel ratio for the renderer: the device ratio (at most `maxRatio`) times the quality scale, lowered so that no more than `budget` pixels are drawn. */
-export function effectivePixelRatio(cssW: number, cssH: number, dpr: number, scale: number, maxRatio = 1.5, budget = 3.3e6): number {
+export function effectivePixelRatio(cssW: number, cssH: number, dpr: number, scale: number, maxRatio = 2, budget = 5.5e6): number {
   const wanted = Math.min(dpr, maxRatio) * scale;
   const cap = Math.sqrt(budget / Math.max(1, cssW * cssH));
   return Math.max(0.5, Math.min(wanted, cap));
