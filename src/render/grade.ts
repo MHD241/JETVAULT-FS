@@ -57,7 +57,7 @@ export class Grade {
     this.composer = new EffectComposer(renderer, rt);
     this.composer.addPass(new RenderPass(scene, camera));
     // ambient occlusion: contact darkening where surfaces meet (under the aircraft, between buildings, in tree canopies)
-    if (!new URLSearchParams(location.search).has('noao')) {
+    if (new URLSearchParams(location.search).has('ao')) {   // off by default: its sampling noise shimmers (add ?ao to the URL to compare)
       const ao = new GTAOPass(scene, camera, size.x * pr, size.y * pr);
       ao.output = GTAOPass.OUTPUT.Default;
       ao.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.0, thickness: 2.0, scale: 1.0, samples: 16 });
