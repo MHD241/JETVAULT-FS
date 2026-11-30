@@ -47,6 +47,7 @@ export class Grade {
   readonly composer: EffectComposer;
   private pass: ShaderPass;
   private smaa: SMAAPass;
+  private sharp: ShaderPass;
   private ao: GTAOPass | null = null;
   private bloom: UnrealBloomPass | null = null;
   enabled = true;
@@ -76,11 +77,27 @@ export class Grade {
     // SMAA on the finished picture: smooths shimmering edges (thin lines, alpha-tested trees, shader edges) much more sharply than FXAA
     this.smaa = new SMAAPass();
     this.composer.addPass(this.smaa);
+    // gentle contrast-adaptive sharpening so the picture is crisp after the edge smoothing
+    this.sharp = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2(1 / (size.x * pr), 1 / (size.y * pr)) }, uAmt: { value: 0.45 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uAmt; varying vec2 vUv;
+        void main() {
+          vec3 c = texture2D(tDiffuse, vUv).rgb;
+          vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, uPx.y)).rgb, s = texture2D(tDiffuse, vUv - vec2(0.0, uPx.y)).rgb;
+          vec3 e = texture2D(tDiffuse, vUv + vec2(uPx.x, 0.0)).rgb, w = texture2D(tDiffuse, vUv - vec2(uPx.x, 0.0)).rgb;
+          vec3 mn = min(c, min(min(n, s), min(e, w))), mx = max(c, max(max(n, s), max(e, w)));
+          vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 0.0001), 0.0, 1.0));
+          vec3 k = -amp * mix(0.125, 0.2, uAmt);
+          gl_FragColor = vec4(clamp((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), 0.0, 1.0), 1.0);
+        }`,
+    });
+    this.composer.addPass(this.sharp);
   }
   /** Effects budget: 'min' = grading only, 'mid' = same as min while bloom is off, 'full' = + ambient occlusion. */
   setQuality(fx: 'min' | 'mid' | 'full') { if (this.ao) this.ao.enabled = fx === 'full'; if (this.bloom) this.bloom.enabled = fx !== 'min'; }
   setCamera(camera: THREE.Camera) { (this.composer.passes[0] as RenderPass).camera = camera; if (this.ao) this.ao.camera = camera as THREE.PerspectiveCamera; }
-  setSize(w: number, h: number) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
+  setSize(w: number, h: number) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); const pr = this.renderer.getPixelRatio(); this.sharp.uniforms.uPx.value.set(1 / (w * pr), 1 / (h * pr)); }
   set(night: number, strength = 1, sunUv?: THREE.Vector3) {
     const u = this.pass.uniforms;
     if (sunUv) (u.uSunUv.value as THREE.Vector3).copy(sunUv);
