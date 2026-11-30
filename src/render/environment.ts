@@ -56,6 +56,9 @@ function moonCanvas(illum: number, waxing: boolean) {
   return cv;
 }
 
+/** Clouds are switched off while their shape is being redone (set to false to bring them back). */
+const CLOUDS_OFF = true;
+
 export class EnvironmentRenderer {
   readonly sky: Sky;
   readonly sun: THREE.DirectionalLight;
@@ -363,7 +366,7 @@ export class EnvironmentRenderer {
     this.sunElevation = sp.elevation;
     const el = (sp.elevation * Math.PI) / 180, az = (sp.azimuth * Math.PI) / 180;
     this.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-    this.coverage = COVER[w.cloudCover];
+    this.coverage = CLOUDS_OFF ? 0 : COVER[w.cloudCover];
     const overcast = Math.max(0, this.coverage - 0.5) * 2; // 0..1 for BKN/OVC
 
     for (const s of [this.sky, this.envSky]) {
