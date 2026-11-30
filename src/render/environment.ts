@@ -57,7 +57,7 @@ function moonCanvas(illum: number, waxing: boolean) {
 }
 
 /** Clouds are switched off while their shape is being redone (set to false to bring them back). */
-const CLOUDS_OFF = true;
+const CLOUDS_OFF = false;
 
 export class EnvironmentRenderer {
   readonly sky: Sky;
@@ -464,7 +464,7 @@ export class EnvironmentRenderer {
 
     // clouds: scattered 3D puff cumulus below overcast, flat noise layers for overcast
     this.field.update(cam, w.cloudBaseFt, this.coverage, simTime, this.sunDir,
-      this.sun.color.clone().multiplyScalar(1.5 * dayLight + 0.03), new THREE.Color(0.55, 0.65, 0.85).multiplyScalar(0.3 + 1.0 * dayLight), this.fog.color, this.fog.density);
+      this.sun.color.clone().multiplyScalar(1.5 * dayLight + 0.03), new THREE.Color(0.55, 0.65, 0.85).multiplyScalar(0.3 + 1.0 * dayLight), this.fog.color, this.fog.density, this.twiU.value);
     for (let l = 0; l < this.clouds.length; l++) {
       const m = this.clouds[l];
       m.visible = this.coverage >= 0.9;

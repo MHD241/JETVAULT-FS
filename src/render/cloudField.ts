@@ -42,7 +42,7 @@ export class CloudField {
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
         uNoise: { value: noise }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() },
-        uCam: { value: new THREE.Vector3() }, uFogCol: { value: new THREE.Color() }, uFogD: { value: 0 }, uOffset: { value: new THREE.Vector3() },
+        uCam: { value: new THREE.Vector3() }, uFogCol: { value: new THREE.Color() }, uFogD: { value: 0 }, uTwi: { value: 0 }, uOffset: { value: new THREE.Vector3() },
       },
       vertexShader: `
         #include <common>
@@ -63,7 +63,7 @@ export class CloudField {
       fragmentShader: `
         #include <common>
         #include <logdepthbuf_pars_fragment>
-        uniform sampler2D uNoise; uniform vec3 uSunCol; uniform vec3 uAmb; uniform vec3 uCam; uniform vec3 uFogCol; uniform float uFogD;
+        uniform sampler2D uNoise; uniform vec3 uSunCol; uniform vec3 uAmb; uniform vec3 uCam; uniform vec3 uFogCol; uniform float uFogD; uniform float uTwi;
         varying vec2 vUv; varying vec3 vSun; varying float vH; varying float vSeed; varying vec3 vW;
         void main() {
           #include <logdepthbuf_fragment>
@@ -73,22 +73,22 @@ export class CloudField {
           vec2 q = uv * 0.42 + vec2(vSeed * 7.3, vSeed * 3.1);
           float n = texture2D(uNoise, q).r * 0.5 + texture2D(uNoise, q * 2.7 + 0.37).g * 0.3 + texture2D(uNoise, q * 6.1 + 0.19).b * 0.2;
           float shape = (1.0 - r) + (n - 0.5) * 0.85;
-          float a = smoothstep(0.08, 0.48, shape);                    // crisper, cauliflower-like edge with finer detail
+          float a = smoothstep(0.0, 0.5, shape);                      // soft, billowy edge
           if (a < 0.01) discard;
           vec3 nrm = normalize(vec3(uv * 0.9 + (n - 0.5) * 0.15, sqrt(max(0.05, 1.0 - r * r))));
           float diff = clamp(dot(nrm, vSun) * 0.5 + 0.5, 0.0, 1.0);
-          float shade = mix(0.38, 1.0, smoothstep(0.0, 0.7, vH));
+          float shade = mix(0.10, 1.0, smoothstep(0.0, 0.8, vH));     // flat dark base, bright sunlit top
           float ao = smoothstep(0.0, 0.4, shape) * 0.3 + 0.7;
           // sunlit tops are brilliant white-gold, undersides and shadowed flanks are cool blue-grey, with a silver lining at the sunlit edge
-          vec3 lit = uSunCol * 2.0 + uAmb * 0.65;      // HDR on purpose: the renderer tone-maps with a low exposure
-          vec3 dark = lit * vec3(0.48, 0.58, 0.80);                // soft blue-white shadow side, never grey-purple
+          vec3 lit = mix(uSunCol * 1.55 + uAmb * 0.35, vec3(2.4, 1.25, 0.5), uTwi * 0.9);   // sunset: sunlit sides glow gold-orange      // HDR on purpose: the renderer tone-maps with a low exposure
+          vec3 dark = mix(lit * vec3(0.20, 0.27, 0.46), vec3(0.26, 0.17, 0.32), uTwi);   // belly: blue-grey by day, deep plum at sunset   // dark blue-grey belly by day, plum-purple at sunset
           float sunSide = clamp(dot(nrm, vSun), 0.0, 1.0);
-          vec3 col = mix(dark, lit, pow(diff, 1.5) * shade) * ao;
+          vec3 col = mix(dark, lit, pow(diff, 2.2) * shade) * ao;
           col += uSunCol * 1.4 * pow(1.0 - nrm.z, 2.0) * sunSide * 0.85;   // bright sunlit rim on every puff
           col += uAmb * 0.08 * (1.0 - vH) * (1.0 - sunSide);   // soft blue fill on shadowed undersides
           float dist = length(vW - uCam);
           float fog = 1.0 - exp(-pow(uFogD * dist, 2.0));
-          col = mix(col, max(uFogCol, vec3(0.82, 0.88, 0.96)), min(fog, 0.40));   // distant clouds fade toward a bright haze, never to grey
+          col = mix(col, mix(max(uFogCol, vec3(0.78, 0.85, 0.95)), vec3(1.0, 0.62, 0.40), uTwi * 0.7), min(fog, 0.28));   // distant clouds fade toward a bright haze, never to grey
           float fade = 1.0 - smoothstep(16000.0, 22000.0, dist);
           gl_FragColor = vec4(col, a * 0.94 * fade);
         }`,
@@ -126,19 +126,22 @@ export class CloudField {
     const prob = Math.min(0.97, cover * 1.9);
     for (let i = cell0x - RADIUS_CELLS; i <= cell0x + RADIUS_CELLS; i++) {
       for (let j = cell0z - RADIUS_CELLS; j <= cell0z + RADIUS_CELLS; j++) {
-        if (hash(i, j, 1) > prob) continue;
+        const clump = 0.35 + 1.3 * hash(Math.floor(i / 3), Math.floor(j / 3), 9);   // clouds gather in groups with clear gaps between
+        if (hash(i, j, 1) > prob * clump) continue;
         const ccx = (i + hash(i, j, 2)) * CELL, ccz = (j + hash(i, j, 3)) * CELL;
-        const rad = CELL * (0.55 + 0.45 * hash(i, j, 4));
-        const height = 700 + 1900 * hash(i, j, 5) * (0.5 + cover);
-        const puffs = 24 + Math.floor(16 * hash(i, j, 6));
+        const rad = CELL * (0.38 + 0.5 * hash(i, j, 4));
+        const height = (350 + 750 * hash(i, j, 5)) * (0.6 + cover);           // wide and low: heaps, not columns
+        const towers = 2 + Math.floor(3 * hash(i, j, 7));
+        const puffs = 36 + Math.floor(24 * hash(i, j, 6));
         for (let k = 0; k < puffs && n < this.cap; k++) {
-          const a = hash(i, j, 10 + k) * Math.PI * 2, rr = Math.sqrt(hash(i, j, 40 + k)) * rad;
-          const hf = hash(i, j, 70 + k); // 0 = base, 1 = top
-          // towers: the cloud is tallest in the middle
-          const mid = 1 - rr / rad;
-          const y = baseM + 150 + hf * height * (0.35 + 0.65 * mid);
-          const size = (300 + 520 * hash(i, j, 100 + k)) * (0.7 + 0.5 * Math.sin(hf * Math.PI));
-          const x = ccx + Math.cos(a) * rr, z = ccz + Math.sin(a) * rr;
+          const t = Math.floor(hash(i, j, 200 + k) * towers);                  // which cauliflower head this puff belongs to
+          const tx = (hash(i, j, 300 + t) - 0.5) * rad * 1.1, tz = (hash(i, j, 310 + t) - 0.5) * rad * 1.1, tH = 0.55 + 0.45 * hash(i, j, 320 + t);
+          const hf = Math.pow(hash(i, j, 70 + k), 1.4);                        // 0 = flat base, 1 = top; more puffs low down
+          const spread = rad * (0.55 + 0.45 * (1 - hf) ** 0.8) * (0.5 + 0.5 * tH);   // wide at the base, narrowing to a dome
+          const a = hash(i, j, 10 + k) * Math.PI * 2, rr = Math.sqrt(hash(i, j, 40 + k)) * spread;
+          const y = baseM + 120 + hf * height * tH;
+          const size = (260 + 380 * hash(i, j, 100 + k)) * (1.15 - 0.5 * hf) * (0.75 + 0.5 * tH);
+          const x = ccx + tx + Math.cos(a) * rr, z = ccz + tz + Math.sin(a) * rr;
           pa[3 * n] = x; pa[3 * n + 1] = y; pa[3 * n + 2] = z;
           ia[3 * n] = size; ia[3 * n + 1] = hash(i, j, 130 + k) * 10; ia[3 * n + 2] = hf;
           this.data.push({ x, y, z, s: size });
@@ -150,7 +153,7 @@ export class CloudField {
     this.aPos.needsUpdate = true; this.aInfo.needsUpdate = true;
   }
 
-  update(cam: THREE.Vector3, baseFt: number, cover: number, simTime: number, sun: THREE.Vector3, sunCol: THREE.Color, amb: THREE.Color, fogCol: THREE.Color, fogD: number) {
+  update(cam: THREE.Vector3, baseFt: number, cover: number, simTime: number, sun: THREE.Vector3, sunCol: THREE.Color, amb: THREE.Color, fogCol: THREE.Color, fogD: number, twi = 0) {
     const on = cover > 0.05 && cover < 0.9;
     this.mesh.visible = on;
     if (!on) return;
@@ -167,6 +170,6 @@ export class CloudField {
     u.uSun.value.copy(sun);
     u.uSunCol.value.copy(sunCol); u.uAmb.value.copy(amb);
     u.uCam.value.copy(cam);
-    u.uFogCol.value.copy(fogCol); u.uFogD.value = fogD;
+    u.uFogCol.value.copy(fogCol); u.uFogD.value = fogD; u.uTwi.value = twi;
   }
 }
