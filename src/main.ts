@@ -948,7 +948,8 @@ class App implements MenuHost {
   canResume() { return this.started && !this.sim.aircraft.crashed; }
   applyWeather(w: WeatherSettings) { this.weather = w; this.sim.setWeather(w); this.hud?.toast('Weather applied'); }
   /** Sharpness: the quality scale times the automatic scale, held to a pixel budget (a 4.5K iMac would otherwise draw about 6 million pixels). */
-  private autoScale = new AutoScale(38, 56, 8, 0.8); private menuFrame = 0;
+  private autoScale = new AutoScale(38, 56, 8, 0.8);
+  private fpsEma = 60; private highLod = false; private menuFrame = 0;
   private applyPixelRatio() {
     this.renderer.setPixelRatio(effectivePixelRatio(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.graphics.renderScale * this.autoScale.scale));
     this.grade?.setSize(window.innerWidth, window.innerHeight);
@@ -1347,8 +1348,17 @@ class App implements MenuHost {
       this.reflectCam.update(this.renderer, this.scene);
       this.aircraftGroup.visible = vis;
     }
+    // altitude detail: high above the ground the trees and buildings are too small to see, so they are not drawn; the faster the computer, the higher this switch happens
+    if (dt > 0 && dt < 0.5 && !sim.paused && !this.menu.open) this.fpsEma += (1 / dt - this.fpsEma) * Math.min(1, dt * 0.5);
+    {
+      const H = 1500 + 3500 * Math.max(0, Math.min(1, (this.fpsEma - 30) / 30));   // 1,500 m on a slow machine, 5,000 m on a fast one
+      const agl = this.sim.aircraft.agl;
+      if (!this.highLod && agl > H) this.highLod = true; else if (this.highLod && agl < H * 0.85) this.highLod = false;
+      if (this.forest) this.forest.group.visible = !this.highLod;
+      for (const r of this.patchRender.values()) { r.buildings.group.visible = !this.highLod; if (r.city) r.city.group.visible = !this.highLod; }
+    }
     if (!this.forest && !new URLSearchParams(location.search).has('noforest')) { this.forest = new Forest(this.world, new URLSearchParams(location.search).has('forestlite') ? 1300 : 2300, 15); this.scene.add(this.forest.group); }
-    if (this.forest && !this.menu.open) this.forest.update(this.rig.camera.position);
+    if (this.forest && !this.menu.open && !this.highLod) this.forest.update(this.rig.camera.position);
     this.syncAircraftEnv();
     {
       // contact shadow: follows the aircraft over the ground, fades with height; size by aircraft type
@@ -1435,7 +1445,7 @@ class App implements MenuHost {
     this.traffic.update(sim.paused || this.menu.open ? 0 : dt, cam.position, ac.agl, this.env.night);
     this.terrain.setNight(this.env.night);
     this.terrain.setWet(sim.weather.rain > 0.1 ? Math.min(1, sim.weather.rain * 1.5) : 0);
-    for (const r of this.patchRender.values()) { r.airport.update(cam.position, this.env.lightLevel, window.innerHeight / 1000); r.buildings.update(cam.position, this.env.night); r.city?.update(cam.position, this.env.night); }
+    for (const r of this.patchRender.values()) { r.airport.update(cam.position, this.env.lightLevel, window.innerHeight / 1000); if (!this.highLod) { r.buildings.update(cam.position, this.env.night); r.city?.update(cam.position, this.env.night); } }
     this.streamTimer -= dt;
     if (this.streamTimer <= 0) { this.streamTimer = 0.5; this.streamPatches(); }
     this.debug.update();
