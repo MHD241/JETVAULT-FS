@@ -52,7 +52,20 @@ export class Forest {
         map ??= (m.material as THREE.MeshStandardMaterial).map;
       });
       if (geos.length < 2 || !map) return;
-      const tm = new THREE.MeshLambertMaterial({ map, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide });
+      // the leaf card has a white background: mip-mapping blends that white into the leaves and speckles the forest from a distance,
+      // so the see-through texels are repainted leaf green before the mip maps are built
+      let tex: THREE.Texture = map;
+      try {
+        const img = (map as THREE.Texture).image as CanvasImageSource & { width: number; height: number };
+        const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+        const cx = cv.getContext('2d')!; cx.drawImage(img, 0, 0);
+        const id = cx.getImageData(0, 0, cv.width, cv.height), d = id.data;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 128) { d[i] = 38; d[i + 1] = 62; d[i + 2] = 22; }
+        const dt = new THREE.DataTexture(new Uint8Array(d.buffer), cv.width, cv.height, THREE.RGBAFormat);
+        dt.colorSpace = THREE.SRGBColorSpace; dt.generateMipmaps = true; dt.minFilter = THREE.LinearMipmapLinearFilter; dt.magFilter = THREE.LinearFilter;
+        dt.wrapS = dt.wrapT = THREE.RepeatWrapping; dt.anisotropy = 4; dt.needsUpdate = true; tex = dt;
+      } catch { /* keep the original texture */ }
+      const tm = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide });
       tm.onBeforeCompile = this.aerial;
       this.texMat = tm; this.conifer = geos[0]; this.broad = geos[1];
       this.cx = 1e9; this.cz = 1e9;
