@@ -949,7 +949,7 @@ class App implements MenuHost {
   applyWeather(w: WeatherSettings) { this.weather = w; this.sim.setWeather(w); this.hud?.toast('Weather applied'); }
   /** Sharpness: the quality scale times the automatic scale, held to a pixel budget (a 4.5K iMac would otherwise draw about 6 million pixels). */
   private autoScale = new AutoScale(38, 56, 8, 0.8);
-  private fpsEma = 60; private highLod = false; private menuFrame = 0;
+  private fpsEma = 60; private highLod = false; private highBlend = 0; private menuFrame = 0;
   private applyPixelRatio() {
     this.renderer.setPixelRatio(effectivePixelRatio(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.graphics.renderScale * this.autoScale.scale));
     this.grade?.setSize(window.innerWidth, window.innerHeight);
@@ -1354,6 +1354,8 @@ class App implements MenuHost {
       const H = 1500 + 3500 * Math.max(0, Math.min(1, (this.fpsEma - 30) / 30));   // 1,500 m on a slow machine, 5,000 m on a fast one
       const agl = this.sim.aircraft.agl;
       if (!this.highLod && agl > H) this.highLod = true; else if (this.highLod && agl < H * 0.85) this.highLod = false;
+      this.highBlend += ((this.highLod ? 1 : 0) - this.highBlend) * Math.min(1, dt * 1.5);
+      this.terrain.setHigh(this.highBlend);
       if (this.forest) this.forest.group.visible = !this.highLod;
       for (const r of this.patchRender.values()) { r.buildings.group.visible = !this.highLod; if (r.city) r.city.group.visible = !this.highLod; }
     }

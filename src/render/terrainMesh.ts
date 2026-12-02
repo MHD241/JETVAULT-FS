@@ -71,6 +71,7 @@ export class TerrainRenderer {
       uNight: { value: 0 },
       uDetail: { value: detailTex },
       uWet: { value: 0 },
+      uHigh: { value: 0 },
     };
     this.loMaterial = makeTerrainMaterial(this.uniforms, lcLo, null);
     this.group.name = 'terrain';
@@ -193,6 +194,8 @@ export class TerrainRenderer {
 
   setNight(f: number) { this.uniforms.uNight.value = f; }
   setWet(f: number) { this.uniforms.uWet.value = f; }
+  /** 0..1: how much the satellite photo replaces the drawn ground (PRO edition, high up). */
+  setHigh(f: number) { this.uniforms.uHigh.value = f; }
 }
 
 function buildChunkGeometry(grid: HeightGrid, r0: number, c0: number, cells: number, stride: number, cx: number, cz: number, lower: ((e: number, n: number) => number) | null = null) {
@@ -338,6 +341,7 @@ uniform vec3 uRoadsRect;
 uniform sampler2D uImg;
 uniform vec3 uImgRect;
 uniform float uPro;
+uniform float uHigh;
 uniform sampler2D uGrass;
 uniform sampler2D uGrassN;
 uniform sampler2D uCloudShadow;
@@ -441,7 +445,7 @@ float gWater; float gBuilt; float gPaved;
   }
   // Sentinel-2 true-colour imagery (real ground appearance), fading out at its edges
   float gImg = 0.0;
-  if (uImgRect.z > 0.0 && uPro < 0.5) {
+  if (uImgRect.z > 0.0 && (uPro < 0.5 || uHigh > 0.01)) {
     vec2 iuv = (en - uImgRect.xy) / uImgRect.z;
     if (iuv.x > 0.0 && iuv.y > 0.0 && iuv.x < 1.0 && iuv.y < 1.0) {
       vec2 ed = min(iuv, 1.0 - iuv) * uImgRect.z;
@@ -451,7 +455,7 @@ float gWater; float gBuilt; float gPaved;
       vec3 blur = srgb((texture2D(uImg, iuv + vec2(0.0012, 0.0)).rgb + texture2D(uImg, iuv - vec2(0.0012, 0.0)).rgb
                       + texture2D(uImg, iuv + vec2(0.0, 0.0012)).rgb + texture2D(uImg, iuv - vec2(0.0, 0.0012)).rgb) * 0.25);
       im = clamp(im + (im - blur) * 1.5, 0.0, 2.0);
-      col = mix(col, im, gImg * (1.0 - gWater * 0.6));
+      col = mix(col, im, gImg * (uPro < 0.5 ? 1.0 : uHigh) * (1.0 - gWater * 0.6));
     }
   }
   // close-range ground detail: blade-scale and tuft-scale variation so grass, soil and crops are not smooth blurs
