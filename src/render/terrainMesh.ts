@@ -417,7 +417,7 @@ float gWater; float gBuilt; float gPaved;
     float midP = 1.0 - smoothstep(250.0, 2600.0, dd0);
     float lc = t.x < 0.5 ? (t.y < 0.5 ? c00 : c01) : (t.y < 0.5 ? c10 : c11);
     float away = smoothstep(1700.0, 2600.0, length(en));          // not over the airfield itself
-    if (lc > 25.0 && lc < 45.0) {
+    if (lc > 15.0 && lc < 45.0) {
       // parcels of about 130 m with their own tone, mowing / crop stripes, and a hedgerow along the border
       vec2 w = en + 45.0 * (vec2(texture2D(uDetail, en / 900.0).r, texture2D(uDetail, en / 900.0 + 0.37).g) - 0.5) * 2.0;
       vec2 cell = w / 130.0; vec2 id = floor(cell); vec2 fc = fract(cell);
@@ -445,6 +445,16 @@ float gWater; float gBuilt; float gPaved;
       float tuft = clamp(mix(mix(t1, t2, 0.5), t3, 0.4), 0.5, 1.7);
       lum = mix(lum, tuft, farW * (1.0 - 0.55 * smoothstep(3000.0, 14000.0, dG)));
       col = srgb(grass) * lum;
+      {
+        // tufts, clumps and dry patches at 0.5 - 6 m: this is what makes mown grass read as grass instead of a smooth smear. Each scale fades out
+        // once its detail is smaller than a couple of pixels, so nothing shimmers.
+        float pf = max(length(fwidth(en)), 1e-4);
+        float w1 = smoothstep(1.5, 5.0, 0.55 / pf), w2 = smoothstep(1.5, 5.0, 1.8 / pf), w3 = smoothstep(1.5, 5.0, 6.0 / pf);
+        float c1 = (texture2D(uDetail, en / 0.55).g - 0.5) * w1, c2 = (texture2D(uDetail, en / 1.8).b - 0.5) * w2, c3 = (texture2D(uDetail, en / 6.0 + 0.31).r - 0.5) * w3;
+        col *= 1.0 + c1 * 0.9 + c2 * 0.85 + c3 * 0.7;
+        float dry = smoothstep(0.02, 0.22, c3 + 0.35 * c2) * (0.35 + 0.65 * h2);
+        col = mix(col, srgb(vec3(0.40, 0.34, 0.16)) * (0.9 + c1), dry * 0.45);
+      }
       float ang = h3 * 3.1416;
       float stripe = sin(dot(w, vec2(cos(ang), sin(ang))) * (6.2832 / (3.0 + 3.0 * h2))) * 0.5 + 0.5;
       col *= 1.0 + (stripe - 0.5) * 0.06 * nearP * (lc < 35.0 ? 0.6 : 1.0) * away;
@@ -456,6 +466,16 @@ float gWater; float gBuilt; float gPaved;
     if (lc > 45.0 && lc < 55.0) {                                            // built-up: calm grey roofs and streets with garden green, no coloured stripes
       float g2 = smoothstep(0.5, 0.7, texture2D(uDetail, en / 23.0).a);
       col = mix(srgb(vec3(0.38, 0.37, 0.36)), srgb(vec3(0.24, 0.31, 0.18)), g2 * 0.5) * (0.88 + 0.24 * n2);
+      // inside the airfield (the land-cover map calls it built-up) the open ground is mown grass, not grey roofs
+      vec2 auv = (en - uOverlayRect.xy) / max(uOverlayRect.z, 1.0);
+      float inAF = uOverlayRect.z > 0.0 ? step(0.0, auv.x) * step(auv.x, 1.0) * step(0.0, auv.y) * step(auv.y, 1.0) : 0.0;
+      if (inAF > 0.5) {
+        vec3 mown = mix(srgb(vec3(0.19, 0.25, 0.10)), srgb(vec3(0.32, 0.30, 0.15)), smoothstep(0.35, 0.75, texture2D(uDetail, en / 140.0).r));
+        float pf = max(length(fwidth(en)), 1e-4);
+        float c1 = (texture2D(uDetail, en / 0.55).g - 0.5) * smoothstep(1.5, 5.0, 0.55 / pf), c2 = (texture2D(uDetail, en / 1.8).b - 0.5) * smoothstep(1.5, 5.0, 1.8 / pf), c3 = (texture2D(uDetail, en / 6.0 + 0.31).r - 0.5) * smoothstep(1.5, 5.0, 6.0 / pf);
+        float mowS = sin(dot(en, vec2(0.8, 0.6)) * (6.2832 / 9.0)) * 0.5 + 0.5;
+        col = mown * (1.0 + c1 * 0.9 + c2 * 0.85 + c3 * 0.7) * (1.0 + (mowS - 0.5) * 0.10) * (0.9 + 0.2 * n2);
+      }
     }
   }
   // Sentinel-2 true-colour imagery (real ground appearance), fading out at its edges
@@ -508,16 +528,18 @@ float gWater; float gBuilt; float gPaved;
       gPaved = ov.a;
       float grain = texture2D(uDetail, en / 0.55).r - 0.5, blot = texture2D(uDetail, en / 6.5).b - 0.5;
       float nearP = 1.0 - smoothstep(40.0, 260.0, length(vWorldPos - cameraPosition));
-      vec3 pav = srgb(ov.rgb) * (0.92 + 0.16 * n2 + (grain * 0.34 + blot * 0.3) * nearP);
+      vec3 pav = srgb(ov.rgb) * (0.92 + 0.16 * n2 + (grain * 0.30 + blot * 0.10) * nearP);
       if (ov.r > 0.47) {
         // concrete apron: 7.5 m slabs with joints, plus weathering and oil staining
         vec2 gj = abs(fract(en / 7.5 + 0.5) - 0.5) * 7.5;
         float dj = length(vWorldPos - cameraPosition);
         float joint = 1.0 - smoothstep(0.03, 0.09 + dj * 0.0008, min(gj.x, gj.y));
         float tone = hash12(floor(en / 7.5 + 0.5));
-        pav *= 0.9 + 0.16 * tone;
+        pav = mix(pav, srgb(vec3(0.46, 0.43, 0.38)) * (0.9 + 0.35 * n2), 0.55);   // warm sun-bleached concrete (the blue sky light made it read as blue-grey)
+        pav *= 0.85 + 0.30 * tone;
         pav *= 1.0 - 0.38 * joint * (1.0 - smoothstep(250.0, 900.0, dj));
-        pav *= 1.0 - 0.22 * smoothstep(0.05, 0.3, blot) * nearP;
+        pav *= 1.0 - 0.28 * smoothstep(0.1, 0.35, blot) * nearP;
+        pav *= 1.0 - 0.18 * smoothstep(0.35, 0.65, texture2D(uDetail, en / 2.3).a) * nearP;   // oil and rubber staining
       }
       col = mix(col, pav, ov.a);
     }
