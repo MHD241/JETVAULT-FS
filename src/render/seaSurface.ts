@@ -23,7 +23,7 @@ export class SeaSurface {
   private depthC = { value: new THREE.Vector2(1e9, 1e9) };
   private floor: THREE.Mesh;
   private snow: THREE.Points; private snowBase: Float32Array;
-  private uniforms = { uTime: { value: 0 }, uAmp: { value: 1 }, uNight: { value: 0 }, uDetail: { value: null as THREE.Texture | null }, uUnder: { value: 0 } };
+  private uniforms = { uTime: { value: 0 }, uAmp: { value: 1 }, uNight: { value: 0 }, uDetail: { value: null as THREE.Texture | null }, uUnder: { value: 0 }, uFlat: { value: 0 } };
   private depthCam = new THREE.Vector2(1e9, 1e9);
   under = false;
   constructor(detail: THREE.Texture, private world: World, private renderer: THREE.WebGLRenderer) {
@@ -137,8 +137,9 @@ transformed.y += seaH;
 vSeaH = seaH; vSurgeG = surgeG;
 vSeaW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>
-uniform float uTime; uniform float uAmp; uniform float uNight; uniform float uUnder; uniform sampler2D uDetail; uniform sampler2D uDepth; uniform vec2 uDepthC; uniform float uHole; uniform vec2 uHoleC;
+        .replace('#include <fog_fragment>', '#ifdef USE_FOG\n vec3 hzS = mix(fogColor, vec3(0.50, 0.66, 0.92), 0.6);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.035, 0.17, 0.34), uFlat);   // seen from high up the sea is one flat blue, with no depth tint or wave tiles\n gl_FragColor.rgb = mix(gl_FragColor.rgb, hzS, smoothstep(10000.0, 26000.0, length(vViewPosition)));\n#endif\n#include <fog_fragment>')
+      .replace('#include <common>', `#include <common>
+uniform float uTime; uniform float uAmp; uniform float uNight; uniform float uUnder; uniform float uFlat; uniform sampler2D uDetail; uniform sampler2D uDepth; uniform vec2 uDepthC; uniform float uHole; uniform vec2 uHoleC;
 uniform sampler2D uTA1; uniform sampler2D uTA2; uniform sampler2D uTB1; uniform sampler2D uTB2;
 varying vec3 vSeaW; varying float vSeaH; varying vec2 vSurgeG;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -219,7 +220,10 @@ totalEmissiveRadiance += seaEmit;`);
     this.depthTex.needsUpdate = true;
   }
 
+  /** 0..1: flat one-colour sea (high altitude). */
+  flat = 0;
   update(cam: THREE.Vector3, night: number, camUnder: boolean) {
+    this.uniforms.uFlat.value = this.flat; this.floor.visible = this.flat < 0.5;
     this.uniforms.uTime.value = sea.t; this.uniforms.uAmp.value = sea.amp; this.uniforms.uNight.value = night; this.uniforms.uUnder.value = camUnder ? 1 : 0;
     this.under = camUnder;
     this.runSim();

@@ -1356,6 +1356,7 @@ class App implements MenuHost {
       if (!this.highLod && agl > H) this.highLod = true; else if (this.highLod && agl < H * 0.85) this.highLod = false;
       this.highBlend += ((this.highLod ? 1 : 0) - this.highBlend) * Math.min(1, dt * 1.5);
       this.terrain.setHigh(this.highBlend);
+      if (this.seaSurface) this.seaSurface.flat = this.highBlend;
       if (this.forest) this.forest.group.visible = !this.highLod;
       for (const r of this.patchRender.values()) { r.buildings.group.visible = !this.highLod; if (r.city) r.city.group.visible = !this.highLod; }
     }

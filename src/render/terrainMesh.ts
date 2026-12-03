@@ -72,6 +72,8 @@ export class TerrainRenderer {
       uDetail: { value: detailTex },
       uWet: { value: 0 },
       uHigh: { value: 0 },
+      uRegImg: { value: null },
+      uRegRect: { value: new THREE.Vector3(0, 0, -1) },
     };
     this.loMaterial = makeTerrainMaterial(this.uniforms, lcLo, null);
     this.group.name = 'terrain';
@@ -195,7 +197,17 @@ export class TerrainRenderer {
   setNight(f: number) { this.uniforms.uNight.value = f; }
   setWet(f: number) { this.uniforms.uWet.value = f; }
   /** 0..1: how much the satellite photo replaces the drawn ground (PRO edition, high up). */
-  setHigh(f: number) { this.uniforms.uHigh.value = f; }
+  setHigh(f: number) { this.uniforms.uHigh.value = f; if (f > 0.02) this.loadRegional(); }
+  private regionalRequested = false;
+  /** Loads the UK-wide satellite mosaic the first time it is needed (high altitude). */
+  private loadRegional() {
+    if (this.regionalRequested) return;
+    this.regionalRequested = true;
+    new THREE.TextureLoader().load('./data/scot/regional_sat.jpg', (t) => {
+      t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.generateMipmaps = true;
+      this.uniforms.uRegImg.value = t; this.uniforms.uRegRect.value.set(0, 0, 700000);
+    }, undefined, () => { /* no mosaic: the drawn ground stays */ });
+  }
 }
 
 function buildChunkGeometry(grid: HeightGrid, r0: number, c0: number, cells: number, stride: number, cx: number, cz: number, lower: ((e: number, n: number) => number) | null = null) {
@@ -327,6 +339,7 @@ function makeTerrainMaterial(shared: Record<string, THREE.IUniform>, lc: LandCov
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNormal;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWorldNormal = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n vec3 hzT = mix(fogColor, vec3(0.50, 0.66, 0.92), 0.6);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, hzT, smoothstep(15000.0, 36000.0, length(vViewPosition)));\n#endif\n#include <fog_fragment>')
       .replace('#include <common>', `#include <common>
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
@@ -342,6 +355,8 @@ uniform sampler2D uImg;
 uniform vec3 uImgRect;
 uniform float uPro;
 uniform float uHigh;
+uniform sampler2D uRegImg;
+uniform vec3 uRegRect;
 uniform sampler2D uGrass;
 uniform sampler2D uGrassN;
 uniform sampler2D uCloudShadow;
@@ -456,6 +471,15 @@ float gWater; float gBuilt; float gPaved;
                       + texture2D(uImg, iuv + vec2(0.0, 0.0012)).rgb + texture2D(uImg, iuv - vec2(0.0, 0.0012)).rgb) * 0.25);
       im = clamp(im + (im - blur) * 1.5, 0.0, 2.0);
       col = mix(col, im, gImg * (uPro < 0.5 ? 1.0 : uHigh) * (1.0 - gWater * 0.6));
+    }
+  }
+  // UK-wide satellite mosaic (400 m/pixel), used high up wherever the sharp airport photos do not reach
+  if (uRegRect.z > 0.0 && uHigh > 0.01) {
+    vec2 ruv2 = (en + uRegRect.z) / (2.0 * uRegRect.z);
+    if (ruv2.x > 0.0 && ruv2.y > 0.0 && ruv2.x < 1.0 && ruv2.y < 1.0) {
+      vec3 rg = texture2D(uRegImg, ruv2).rgb;
+      float okR = step(0.03, rg.r + rg.g + rg.b);
+      col = mix(col, srgb(rg) * (0.94 + 0.12 * n2), uHigh * (1.0 - gImg) * okR);
     }
   }
   // close-range ground detail: blade-scale and tuft-scale variation so grass, soil and crops are not smooth blurs
