@@ -58,7 +58,7 @@ function moonCanvas(illum: number, waxing: boolean) {
 }
 
 /** Clouds are switched off while their shape is being redone (set to false to bring them back). */
-const CLOUDS_OFF = true;
+const CLOUDS_OFF = false;
 
 export class EnvironmentRenderer {
   readonly sky: Sky;

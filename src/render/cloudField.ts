@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 const CELL = 2200; // m
-const RADIUS_CELLS = 9; // cells each side of the camera (~20 km)
+const RADIUS_CELLS = 7; // cells each side of the camera (~20 km)
 const FT = 0.3048;
 
 function hash(i: number, j: number, k: number) {
@@ -22,7 +22,7 @@ export class CloudField {
   private geo = new THREE.InstancedBufferGeometry();
   private aPos: THREE.InstancedBufferAttribute;
   private aInfo: THREE.InstancedBufferAttribute; // size, seed, height fraction
-  private cap = 28000;
+  private cap = 18000;
   private cx = 1e9; private cz = 1e9; private lastCover = -1; private lastBase = -1;
   private data: { x: number; y: number; z: number; s: number }[] = [];
   private mat: THREE.ShaderMaterial;
@@ -80,8 +80,8 @@ export class CloudField {
           float shade = mix(0.10, 1.0, smoothstep(0.0, 0.8, vH));     // flat dark base, bright sunlit top
           float ao = smoothstep(0.0, 0.4, shape) * 0.3 + 0.7;
           // sunlit tops are brilliant white-gold, undersides and shadowed flanks are cool blue-grey, with a silver lining at the sunlit edge
-          vec3 lit = mix(uSunCol * 1.55 + uAmb * 0.35, vec3(2.4, 1.25, 0.5), uTwi * 0.9);   // sunset: sunlit sides glow gold-orange      // HDR on purpose: the renderer tone-maps with a low exposure
-          vec3 dark = mix(lit * vec3(0.20, 0.27, 0.46), vec3(0.26, 0.17, 0.32), uTwi);   // belly: blue-grey by day, deep plum at sunset   // dark blue-grey belly by day, plum-purple at sunset
+          vec3 lit = mix(uSunCol * 1.55 + uAmb * 0.35, vec3(3.0, 1.45, 0.5), uTwi * 0.95);   // sunset: sunlit sides glow gold-orange      // HDR on purpose: the renderer tone-maps with a low exposure
+          vec3 dark = mix(lit * vec3(0.20, 0.27, 0.46), vec3(0.42, 0.26, 0.36), uTwi);   // belly: blue-grey by day, deep plum at sunset   // dark blue-grey belly by day, plum-purple at sunset
           float sunSide = clamp(dot(nrm, vSun), 0.0, 1.0);
           vec3 col = mix(dark, lit, pow(diff, 2.2) * shade) * ao;
           col += uSunCol * 1.4 * pow(1.0 - nrm.z, 2.0) * sunSide * 0.85;   // bright sunlit rim on every puff
