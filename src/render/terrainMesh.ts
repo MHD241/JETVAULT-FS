@@ -465,12 +465,14 @@ float gWater; float gBuilt; float gPaved;
     if (iuv.x > 0.0 && iuv.y > 0.0 && iuv.x < 1.0 && iuv.y < 1.0) {
       vec2 ed = min(iuv, 1.0 - iuv) * uImgRect.z;
       gImg = smoothstep(0.0, 1500.0, min(ed.x, ed.y));
-      vec3 im = srgb(texture2D(uImg, iuv).rgb) * (0.94 + 0.12 * n2);
+      vec3 im = srgb(texture2D(uImg, iuv).rgb) * (0.94 + 0.12 * n2) * 0.78;   // the photo's pale airfield grass is blown out to white under the strong sun unless toned down
       // local contrast: the 6 m imagery is soft, so push it away from its own blurred neighbourhood
       vec3 blur = srgb((texture2D(uImg, iuv + vec2(0.0012, 0.0)).rgb + texture2D(uImg, iuv - vec2(0.0012, 0.0)).rgb
                       + texture2D(uImg, iuv + vec2(0.0, 0.0012)).rgb + texture2D(uImg, iuv - vec2(0.0, 0.0012)).rgb) * 0.25);
-      im = clamp(im + (im - blur) * 0.8, 0.0, 1.15);
-      col = mix(col, im, gImg * (uPro < 0.5 ? 1.0 : max(uHigh, 0.8)) * (1.0 - gWater * 0.6));
+      im = clamp(im + (im - blur) * 0.8, 0.0, 0.62);
+      float dIm = length(vWorldPos - cameraPosition);
+      float wIm = uPro < 0.5 ? mix(0.55, 1.0, smoothstep(100.0, 800.0, dIm)) : max(uHigh, 0.8 * smoothstep(150.0, 1000.0, dIm));   // close up the photo is too soft: the drawn grass takes over
+      col = mix(col, im, gImg * wIm * (1.0 - gWater * 0.6));
     }
   }
   // UK-wide satellite mosaic (400 m/pixel), used high up wherever the sharp airport photos do not reach
