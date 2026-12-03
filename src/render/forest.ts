@@ -40,9 +40,9 @@ export class Forest {
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vFPos;\nvoid main() {');
       sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>',
         'float dF = length(vFPos - cameraPosition);\n' +
-        'float aerF = (1.0 - exp(-dF * 0.00012)) * 0.65;\n' +
+        'float aerF = (1.0 - exp(-dF * 0.00008)) * 0.30;\n' +
         'float lumF = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n' +
-        'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(lumF) * 1.03, clamp(aerF, 0.0, 0.65));\n' +
+        'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(lumF) * 1.03, clamp(aerF, 0.0, 0.30));\n' +
         '#include <fog_fragment>');
     };
     mat.onBeforeCompile = this.aerial;

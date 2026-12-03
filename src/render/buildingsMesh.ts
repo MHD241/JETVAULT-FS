@@ -118,9 +118,9 @@ diffuseColor.rgb = mix(diffuseColor.rgb, baseCol * 0.8, smoothstep(0.3, 1.2, len
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
   float dB = length(vViewPosition);
-  float aerB = (1.0 - exp(-dB * 0.00011)) * 0.55 * (1.0 - uNight);
+  float aerB = (1.0 - exp(-dB * 0.00008)) * 0.25 * (1.0 - uNight);
   float lumB = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lumB) * 1.02, clamp(aerB, 0.0, 0.55));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lumB) * 1.02, clamp(aerB, 0.0, 0.25));
 }`);
     };
     return mat;

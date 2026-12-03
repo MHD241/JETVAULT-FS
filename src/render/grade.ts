@@ -86,7 +86,7 @@ export class Grade {
     if (sunUv) (u.uSunUv.value as THREE.Vector3).copy(sunUv);
     u.uExp.value = 1.0 - 0.2 * night;
     u.uNight.value = night;
-    u.uContrast.value = 1 + 0.14 * strength; u.uSat.value = 1 + 0.06 * strength; u.uWarm.value = 0.05 * strength; u.uVig.value = 0.24 * strength;
+    u.uContrast.value = 1 + 0.14 * strength; u.uSat.value = 1 + 0.16 * strength; u.uWarm.value = 0.09 * strength; u.uVig.value = 0.24 * strength;
   }
   render() { this.composer.render(); }
 }
