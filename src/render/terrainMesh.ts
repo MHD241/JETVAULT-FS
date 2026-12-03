@@ -460,7 +460,7 @@ float gWater; float gBuilt; float gPaved;
   }
   // Sentinel-2 true-colour imagery (real ground appearance), fading out at its edges
   float gImg = 0.0;
-  if (uImgRect.z > 0.0 && (uPro < 0.5 || uHigh > 0.01)) {
+  if (uImgRect.z > 0.0) {
     vec2 iuv = (en - uImgRect.xy) / uImgRect.z;
     if (iuv.x > 0.0 && iuv.y > 0.0 && iuv.x < 1.0 && iuv.y < 1.0) {
       vec2 ed = min(iuv, 1.0 - iuv) * uImgRect.z;
@@ -470,7 +470,7 @@ float gWater; float gBuilt; float gPaved;
       vec3 blur = srgb((texture2D(uImg, iuv + vec2(0.0012, 0.0)).rgb + texture2D(uImg, iuv - vec2(0.0012, 0.0)).rgb
                       + texture2D(uImg, iuv + vec2(0.0, 0.0012)).rgb + texture2D(uImg, iuv - vec2(0.0, 0.0012)).rgb) * 0.25);
       im = clamp(im + (im - blur) * 1.5, 0.0, 2.0);
-      col = mix(col, im, gImg * (uPro < 0.5 ? 1.0 : uHigh) * (1.0 - gWater * 0.6));
+      col = mix(col, im, gImg * (uPro < 0.5 ? 1.0 : max(uHigh, 0.8)) * (1.0 - gWater * 0.6));
     }
   }
   // UK-wide satellite mosaic (400 m/pixel), used high up wherever the sharp airport photos do not reach
@@ -479,7 +479,7 @@ float gWater; float gBuilt; float gPaved;
     if (ruv2.x > 0.0 && ruv2.y > 0.0 && ruv2.x < 1.0 && ruv2.y < 1.0) {
       vec3 rg = texture2D(uRegImg, ruv2).rgb;
       float okR = step(0.03, rg.r + rg.g + rg.b);
-      col = mix(col, srgb(rg) * (0.94 + 0.12 * n2), uHigh * (1.0 - gImg) * okR);
+      col = mix(col, srgb(rg) * (0.94 + 0.12 * n2), uHigh * (1.0 - gImg) * okR * (1.0 - gWater));
     }
   }
   // close-range ground detail: blade-scale and tuft-scale variation so grass, soil and crops are not smooth blurs

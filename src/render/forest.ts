@@ -84,7 +84,7 @@ export class Forest {
         dt.colorSpace = THREE.SRGBColorSpace; dt.generateMipmaps = true; dt.minFilter = THREE.LinearMipmapLinearFilter; dt.magFilter = THREE.LinearFilter;
         dt.wrapS = dt.wrapT = THREE.RepeatWrapping; dt.anisotropy = 4; dt.needsUpdate = true; tex = dt;
       } catch { /* keep the original texture */ }
-      const tm = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide });
+      const tm = new THREE.MeshLambertMaterial({ map: tex, color: new THREE.Color(0.80, 0.86, 0.72), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide });
       tm.onBeforeCompile = this.aerial;
       this.texMat = tm; this.conifer = geos[0]; this.broad = geos[1];
       this.cx = 1e9; this.cz = 1e9;
