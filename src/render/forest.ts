@@ -19,7 +19,7 @@ function paint(g: THREE.BufferGeometry, r: number, gr: number, b: number) {
 }
 
 /** Trees nearer than this get the detailed model; farther ones are simple cones and blobs (about 15 times fewer triangles). */
-const NEAR_TREES = 600;
+const NEAR_TREES = 800;
 
 export class Forest {
   readonly group = new THREE.Group();
@@ -33,7 +33,7 @@ export class Forest {
   private farConifer: THREE.BufferGeometry; private farBroad: THREE.BufferGeometry;
 
   constructor(private world: World, private radius = 3200, private step = 9) {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(0.66, 0.70, 0.58) });   // distant trees: darker and calmer so they match the textured near trees
     this.aerial = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvFPos = (modelMatrix * instanceMatrix * vec4(position,1.0)).xyz;');
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vFPos;\nvoid main() {');
@@ -50,12 +50,13 @@ export class Forest {
     this.conifer = new THREE.BufferGeometry(); this.broad = new THREE.BufferGeometry();
     const trunk = () => paint(new THREE.CylinderGeometry(0.22, 0.38, 3.4, 5).translate(0, 1.7, 0), 0.22, 0.16, 0.10);
     this.farConifer = mergeGeometries([trunk(),
-      paint(new THREE.ConeGeometry(2.6, 6.5, 7).translate(0, 5.6, 0), 0.06, 0.14, 0.08),
-      paint(new THREE.ConeGeometry(2.0, 5.5, 7).translate(0, 8.9, 0), 0.05, 0.13, 0.07),
-      paint(new THREE.ConeGeometry(1.3, 4.5, 7).translate(0, 12.0, 0), 0.045, 0.12, 0.065)])!;
+      paint(new THREE.ConeGeometry(3.0, 7.5, 8).translate(0, 5.8, 0), 0.07, 0.15, 0.09),
+      paint(new THREE.ConeGeometry(2.4, 6.5, 8).translate(0, 10.0, 0.2), 0.06, 0.14, 0.085),
+      paint(new THREE.ConeGeometry(1.6, 5.5, 8).translate(0, 14.0, 0), 0.055, 0.13, 0.08)])!;
     this.farBroad = mergeGeometries([trunk(),
-      paint(new THREE.IcosahedronGeometry(3.6, 1).scale(1, 0.85, 1).translate(0, 7.0, 0), 0.10, 0.19, 0.06),
-      paint(new THREE.IcosahedronGeometry(2.4, 1).translate(1.6, 8.6, 0.8), 0.12, 0.22, 0.07)])!;
+      paint(new THREE.IcosahedronGeometry(4.4, 1).scale(1.1, 0.8, 1.05).translate(0, 8.2, 0), 0.11, 0.20, 0.07),
+      paint(new THREE.IcosahedronGeometry(3.2, 1).scale(1, 0.85, 1).translate(2.6, 9.8, 1.2), 0.13, 0.22, 0.08),
+      paint(new THREE.IcosahedronGeometry(3.0, 1).scale(1, 0.8, 1).translate(-2.4, 9.2, -1.6), 0.10, 0.19, 0.065)])!;
     this.group.name = 'forest';
     // "Tree low poly lowpoly" by 00amza (CC BY 4.0): replaces the plain cone / blob trees once it has loaded
     if (typeof document !== 'undefined') new GLTFLoader().load('./models/tree.glb', (g) => {
@@ -65,7 +66,7 @@ export class Forest {
         const m = o as THREE.Mesh; if (!m.isMesh) return;
         const gm = m.geometry.clone().applyMatrix4(m.matrixWorld);
         gm.computeBoundingBox(); const bb = gm.boundingBox!, c = bb.getCenter(new THREE.Vector3());
-        gm.translate(-c.x, -bb.min.y, -c.z); gm.scale(1.4, 1.4, 1.4);
+        gm.translate(-c.x, -bb.min.y, -c.z); gm.scale(2.1, 2.1, 2.1);
         for (const k of Object.keys(gm.attributes)) if (!['position', 'normal', 'uv'].includes(k)) gm.deleteAttribute(k);
         geos.push(gm);
         map ??= (m.material as THREE.MeshStandardMaterial).map;
@@ -142,8 +143,8 @@ export class Forest {
       const hgt = this.world.terrain.heightAt(e, n);
       if (hgt < 1.2) continue;
       const kind = hash(i >> 3, j >> 3, 4) < 0.55 ? hash(i, j, 5) < 0.85 : hash(i, j, 5) < 0.2; // stands of the same species
-      const s = (dense ? 0.75 : 0.55) + hash(i, j, 6) * 0.8;
-      q.setFromAxisAngle(up, hash(i, j, 7) * 6.283); pos.set(e, hgt - 0.3, -n); sc.set(s, s * (0.85 + hash(i, j, 8) * 0.5), s);
+      const age = hash(i, j, 12), s = ((dense ? 0.8 : 0.6) + hash(i, j, 6) * 0.9) * (0.7 + 0.9 * age * age);   // many young and middle-aged trees, a few big old ones
+      q.setFromAxisAngle(up, hash(i, j, 7) * 6.283); pos.set(e, hgt - 0.3, -n); sc.set(s * (0.85 + hash(i, j, 13) * 0.4), s * (0.8 + hash(i, j, 8) * 0.55), s * (0.85 + hash(i, j, 14) * 0.4));
       m4.compose(pos, q, sc);
       const t = 0.72 + hash(i, j, 10) * 0.56;
       const hue = hash(i, j, 11);
