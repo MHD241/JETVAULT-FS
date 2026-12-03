@@ -29,3 +29,7 @@ export const FREE_AIRCRAFT = ['b738', 'a320'];
 
 /** Shows the "HEAVY GRAPHICS REDESIGN ONGOING" banner in the game while the visuals are being reworked. Set to false when the redesign is finished. */
 export const REDESIGN_ONGOING = true;
+
+/** A PIN page is shown before the game (browser-side only: the PIN is visible in the page source, so this is not real security). */
+export const REQUIRE_PIN = true;
+export const ACCESS_PIN = '1671';

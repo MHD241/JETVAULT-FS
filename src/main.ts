@@ -64,6 +64,7 @@ import { DirectorInput, DirectorShot } from './director';
 import { SHOTS } from './shotList';
 import { Multiplayer, PlayerState, WeatherShare } from './net/multiplayer';
 import { webglAvailable, showFatal } from './fatal';
+import { pinGate } from './pinGate';
 import { ComfortMeter, finalStars, passengerComment, paxCount, PAX_MULT } from './passengers';
 import { hostRoom, joinRoom, validCode, RoomTransport } from './net/transport';
 import { RemotePlayers } from './render/remotePlayers';
@@ -1490,8 +1491,10 @@ class App implements MenuHost {
 
 if (!webglAvailable()) showFatal(new Error('WebGL 2 is not available'));
 else {
-  try {
-    const app = new App();
-    app.init().catch((e) => { console.error(e); showFatal(e); });
-  } catch (e) { console.error(e); showFatal(e); }
+  void pinGate().then(() => {
+    try {
+      const app = new App();
+      app.init().catch((e) => { console.error(e); showFatal(e); });
+    } catch (e) { console.error(e); showFatal(e); }
+  });
 }
