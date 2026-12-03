@@ -339,7 +339,7 @@ function makeTerrainMaterial(shared: Record<string, THREE.IUniform>, lc: LandCov
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNormal;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWorldNormal = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n vec3 hzT = mix(fogColor, vec3(0.50, 0.66, 0.92), 0.6);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, hzT, smoothstep(15000.0, 36000.0, length(vViewPosition)));\n#endif\n#include <fog_fragment>')
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n vec3 hzT = mix(fogColor, vec3(0.50, 0.66, 0.92), 0.6);\n float dHz = length(vViewPosition);\n vec3 hzFar = mix(hzT, vec3(0.58, 0.70, 0.88), 0.5);\n gl_FragColor.rgb = mix(gl_FragColor.rgb, hzFar, 0.8 * smoothstep(2000.0, 24000.0, dHz));\n gl_FragColor.rgb = mix(gl_FragColor.rgb, hzT, smoothstep(22000.0, 40000.0, dHz));\n#endif\n#include <fog_fragment>')
       .replace('#include <common>', `#include <common>
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
