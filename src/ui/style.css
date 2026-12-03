@@ -33,10 +33,12 @@ html, body { margin: 0; height: 100%; background: var(--navy); color: var(--text
 .jv-hud .cell { background: rgba(11, 20, 38, .72); backdrop-filter: blur(6px); padding: 6px 12px; min-width: 76px; border-top: 1px solid var(--line); }
 .jv-hud .cell b { display: block; font-size: 17px; font-weight: 600; }
 .jv-hud .cell span { font-size: 10px; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
-.jv-hud.compact { bottom: auto; top: 30px; padding: 0; }
-.jv-hud.compact .cell { padding: 3px 8px; min-width: 58px; background: rgba(11, 20, 38, .55); }
-.jv-hud.compact .cell b { font-size: 13px; }
-.jv-hud.compact .cell span { font-size: 8px; }
+.jv-hud.compact { bottom: 8px; top: auto; padding: 0; gap: 0; }
+.jv-hud.compact .cell { padding: 3px 10px; min-width: 52px; background: rgba(8, 14, 26, .55); border-top: 0; border-left: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(4px); display: flex; flex-direction: column; align-items: center; }
+.jv-hud.compact .cell:first-child { border-radius: 999px 0 0 999px; padding-left: 16px; border-left: 0; }
+.jv-hud.compact .cell:last-child { border-radius: 0 999px 999px 0; padding-right: 16px; }
+.jv-hud.compact .cell b { font-size: 12px; font-weight: 600; line-height: 1.1; }
+.jv-hud.compact .cell span { font-size: 7px; letter-spacing: .16em; line-height: 1; }
 .jv-hud .warn b { color: var(--warn); }
 .jv-hud .bad b { color: var(--danger); }
 .jv-hud .on b { color: var(--blue); }
