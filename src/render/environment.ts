@@ -149,6 +149,7 @@ export class EnvironmentRenderer {
     this.sun.shadow.bias = -0.00008;
     this.sun.shadow.normalBias = 0.35;
     this.sun.shadow.blurSamples = 16;
+    this.sun.shadow.radius = 3;   // softer shadow edges
     scene.add(this.sun, this.sun.target);
     const disc = (stops: [number, string][]) => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 256;
