@@ -450,7 +450,8 @@ float gWater; float gBuilt; float gPaved;
         // once its detail is smaller than a couple of pixels, so nothing shimmers.
         float pf = max(length(fwidth(en)), 1e-4);
         float w1 = smoothstep(1.5, 5.0, 0.55 / pf), w2 = smoothstep(1.5, 5.0, 1.8 / pf), w3 = smoothstep(1.5, 5.0, 6.0 / pf);
-        float c1 = (texture2D(uDetail, en / 0.55).g - 0.5) * w1, c2 = (texture2D(uDetail, en / 1.8).b - 0.5) * w2, c3 = (texture2D(uDetail, en / 6.0 + 0.31).r - 0.5) * w3;
+        vec2 wq = en + 9.0 * (texture2D(uDetail, en / 53.0).rg - 0.5);
+        float c1 = (texture2D(uDetail, wq / 0.55).g - 0.5) * w1, c2 = (texture2D(uDetail, wq / 1.8 + 0.17).b - 0.5) * w2, c3 = (texture2D(uDetail, wq / 6.7 + 0.31).r - 0.5) * w3 * 0.6;
         col *= 1.0 + c1 * 0.9 + c2 * 0.85 + c3 * 0.7;
         float dry = smoothstep(0.02, 0.22, c3 + 0.35 * c2) * (0.35 + 0.65 * h2);
         col = mix(col, srgb(vec3(0.40, 0.34, 0.16)) * (0.9 + c1), dry * 0.45);
@@ -472,7 +473,8 @@ float gWater; float gBuilt; float gPaved;
       if (inAF > 0.5) {
         vec3 mown = mix(srgb(vec3(0.19, 0.25, 0.10)), srgb(vec3(0.32, 0.30, 0.15)), smoothstep(0.35, 0.75, texture2D(uDetail, en / 140.0).r));
         float pf = max(length(fwidth(en)), 1e-4);
-        float c1 = (texture2D(uDetail, en / 0.55).g - 0.5) * smoothstep(1.5, 5.0, 0.55 / pf), c2 = (texture2D(uDetail, en / 1.8).b - 0.5) * smoothstep(1.5, 5.0, 1.8 / pf), c3 = (texture2D(uDetail, en / 6.0 + 0.31).r - 0.5) * smoothstep(1.5, 5.0, 6.0 / pf);
+        vec2 wq = en + 9.0 * (texture2D(uDetail, en / 53.0).rg - 0.5);   // domain warp so the tiled detail never lines up into a visible grid
+        float c1 = (texture2D(uDetail, wq / 0.55).g - 0.5) * smoothstep(1.5, 5.0, 0.55 / pf), c2 = (texture2D(uDetail, wq / 1.8 + 0.17).b - 0.5) * smoothstep(1.5, 5.0, 1.8 / pf), c3 = (texture2D(uDetail, wq / 6.7 + 0.31).r - 0.5) * smoothstep(1.5, 5.0, 6.7 / pf) * 0.6;
         float mowS = sin(dot(en, vec2(0.8, 0.6)) * (6.2832 / 9.0)) * 0.5 + 0.5;
         col = mown * (1.0 + c1 * 0.9 + c2 * 0.85 + c3 * 0.7) * (1.0 + (mowS - 0.5) * 0.10) * (0.9 + 0.2 * n2);
       }

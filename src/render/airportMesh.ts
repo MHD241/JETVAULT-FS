@@ -147,10 +147,36 @@ function runwayTexture(rw: Runway) {
     g.fillStyle = `rgba(${v},${v},${v},0.35)`;
     g.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 3, 1 + Math.random() * 6);
   }
+  // wear: patched and repaved strips, long tyre streaks along the wheel tracks, sealed cracks, oil drips, and a slightly lighter centre strip
+  {
+    const rr = (() => { let sd = 7; return () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296); })();
+    for (let i = 0; i < 70; i++) {                                   // repaved patches: slightly different shades of grey
+      const v = 46 + rr() * 26, w = (1.5 + rr() * 8) * mx, h = (6 + rr() * 70) * my;
+      g.fillStyle = `rgba(${v},${v},${v + 1},0.5)`; g.fillRect(rr() * (W - w), rr() * (H - h), w, h);
+    }
+    for (let i = 0; i < 26; i++) {                                   // long wheel-track streaks
+      const u = (0.3 + rr() * 0.4) * W, len = (40 + rr() * 260) * my;
+      g.fillStyle = `rgba(20,20,20,${0.10 + rr() * 0.14})`; g.fillRect(u, rr() * (H - len), (0.25 + rr() * 0.5) * mx, len);
+    }
+    g.lineWidth = 1.4;
+    for (let i = 0; i < 260; i++) {                                  // cracks and sealed joints
+      let x = rr() * W, y = rr() * H;
+      g.strokeStyle = `rgba(14,14,14,${0.35 + rr() * 0.3})`; g.beginPath(); g.moveTo(x, y);
+      const horiz = rr() < 0.5;
+      for (let k = 0; k < 5; k++) { x += (horiz ? 14 + rr() * 22 : (rr() - 0.5) * 14); y += (horiz ? (rr() - 0.5) * 14 : 14 + rr() * 22); g.lineTo(x, y); }
+      g.stroke();
+    }
+    for (let i = 0; i < 40; i++) {                                   // oil drips
+      const x = (0.35 + rr() * 0.3) * W, y = rr() * H, r = (0.2 + rr() * 0.5) * mx;
+      g.fillStyle = 'rgba(8,8,10,0.45)'; g.beginPath(); g.ellipse(x, y, r, r * (1.5 + rr() * 3), 0, 0, 6.2832); g.fill();
+    }
+    g.strokeStyle = 'rgba(8,8,8,0.28)'; g.lineWidth = 0.35 * mx;     // transverse paving joints every 25 m
+    for (let m = 25; m < rw.length; m += 25) { g.beginPath(); g.moveTo(0, m * my); g.lineTo(W, m * my); g.stroke(); }
+  }
   // tyre rubber deposits in touchdown zones
   const rubber = (from: number) => {
     const grd = g.createLinearGradient(0, from * my, 0, (from + 500) * my);
-    grd.addColorStop(0, 'rgba(15,15,15,0)'); grd.addColorStop(0.3, 'rgba(15,15,15,0.55)'); grd.addColorStop(1, 'rgba(15,15,15,0)');
+    grd.addColorStop(0, 'rgba(15,15,15,0)'); grd.addColorStop(0.3, 'rgba(12,12,12,0.8)'); grd.addColorStop(1, 'rgba(15,15,15,0)');
     g.fillStyle = grd;
     g.fillRect(W * 0.3, from * my, W * 0.4, 500 * my);
   };
@@ -502,6 +528,24 @@ export class AirportRenderer {
     g.setAttribute('size', new THREE.Float32BufferAttribute(size, 1));
     g.setAttribute('always', new THREE.Float32BufferAttribute(always, 1));
     g.setAttribute('fl', new THREE.Float32BufferAttribute(flash, 1));
+    {
+      // the light fixtures themselves, visible in daylight: a small grey base with a yellow lens (as in the real edge-light rows)
+      const fixtures: number[] = [];
+      for (const rw of this.ap.runways) {
+        if (rw.surface === 'grass') continue;
+        const [a, b] = rw.ends, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, px = uy, py = -ux, off = rw.width / 2 + 1.5;
+        for (let m = 0; m <= L; m += 60) for (const sd of [-1, 1]) fixtures.push(a.x + ux * m + px * off * sd, a.y + uy * m + py * off * sd);
+      }
+      if (fixtures.length) {
+        const base = new THREE.CylinderGeometry(0.16, 0.2, 0.28, 8).translate(0, 0.14, 0), lens = new THREE.CylinderGeometry(0.1, 0.1, 0.1, 8).translate(0, 0.33, 0);
+        const bm = new THREE.InstancedMesh(base, new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.6, metalness: 0.4 }), fixtures.length / 2);
+        const lm = new THREE.InstancedMesh(lens, new THREE.MeshStandardMaterial({ color: 0xffcf40, emissive: 0xffaa00, emissiveIntensity: 0.6, roughness: 0.3 }), fixtures.length / 2);
+        const m4 = new THREE.Matrix4();
+        for (let i = 0; i < fixtures.length / 2; i++) { const e = fixtures[2 * i], n = fixtures[2 * i + 1]; m4.makeTranslation(e, this.h(e, n), -n); bm.setMatrixAt(i, m4); lm.setMatrixAt(i, m4); }
+        bm.frustumCulled = false; lm.frustumCulled = false; bm.castShadow = true;
+        this.group.add(bm, lm);
+      }
+    }
     const pts = new THREE.Points(g, this.lightMat);
     pts.frustumCulled = false;
     pts.name = 'airfield lights';
