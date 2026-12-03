@@ -469,7 +469,7 @@ float gWater; float gBuilt; float gPaved;
       // local contrast: the 6 m imagery is soft, so push it away from its own blurred neighbourhood
       vec3 blur = srgb((texture2D(uImg, iuv + vec2(0.0012, 0.0)).rgb + texture2D(uImg, iuv - vec2(0.0012, 0.0)).rgb
                       + texture2D(uImg, iuv + vec2(0.0, 0.0012)).rgb + texture2D(uImg, iuv - vec2(0.0, 0.0012)).rgb) * 0.25);
-      im = clamp(im + (im - blur) * 1.5, 0.0, 2.0);
+      im = clamp(im + (im - blur) * 0.8, 0.0, 1.15);
       col = mix(col, im, gImg * (uPro < 0.5 ? 1.0 : max(uHigh, 0.8)) * (1.0 - gWater * 0.6));
     }
   }

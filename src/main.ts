@@ -57,7 +57,7 @@ import { Grade } from './render/grade';
 import { Forest } from './render/forest';
 import { WorldEditor } from './studio/worldEditor';
 import { loadCityPack } from './render/cityPack';
-import { FOCUS_MODE, airportVisible, FOCUS_AIRCRAFT, PRO } from './config';
+import { FOCUS_MODE, airportVisible, FOCUS_AIRCRAFT, PRO, REDESIGN_ONGOING } from './config';
 import { aircraftAvailable, FlightRewards, wallet } from './economy';
 import { KeyframeFlight } from './sim/keyframes';
 import { DirectorInput, DirectorShot } from './director';
@@ -594,6 +594,11 @@ class App implements MenuHost {
       document.body.classList.add('touch');
     }
     this.hud = new Hud();
+    if (REDESIGN_ONGOING) {
+      const b = document.createElement('div'); b.id = 'jv-redesign'; b.textContent = 'HEAVY GRAPHICS REDESIGN ONGOING';
+      b.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:100000;padding:5px 14px;border-radius:999px;background:rgba(255,170,0,0.92);color:#1a1200;font:700 12px/1.2 system-ui,sans-serif;letter-spacing:0.12em;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,0.35)';
+      document.body.appendChild(b);
+    }
     this.applyGraphics(this.graphics);
     this.renderer.domElement.addEventListener('wheel', (e) => {
       e.preventDefault();
