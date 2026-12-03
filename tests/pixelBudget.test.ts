@@ -4,10 +4,10 @@ import { effectivePixelRatio, AutoScale } from '../src/pixelBudget';
 describe('pixel budget', () => {
   it('leaves a normal screen alone and holds a 4.5K iMac to the budget', () => {
     expect(effectivePixelRatio(1920, 1080, 1, 1)).toBe(1);                 // 1080p: 2 MP, under the budget
-    expect(effectivePixelRatio(1440, 900, 2, 1)).toBeCloseTo(2, 5);       // a 13-inch laptop: 1.3 MP css x 4 = 5.2 MP, under the budget
+    expect(effectivePixelRatio(1440, 900, 2, 1)).toBeCloseTo(1.75, 5);       // a 13-inch laptop: 1.3 MP css x 3.06 = 4.0 MP, at the budget
     const r = effectivePixelRatio(2240, 1260, 2, 1);                        // 24-inch iMac (4480 x 2520): 2.8 MP css
-    expect(r).toBeLessThan(1.45); expect(2240 * 1260 * r * r).toBeLessThanOrEqual(5.5e6 + 1);
-    expect(effectivePixelRatio(2240, 1260, 2, 0.7)).toBeCloseTo(1.3964, 2);   // the quality scale still applies below the cap
+    expect(r).toBeLessThan(1.25); expect(2240 * 1260 * r * r).toBeLessThanOrEqual(4e6 + 1);
+    expect(effectivePixelRatio(2240, 1260, 2, 0.7)).toBeCloseTo(1.1905, 2);   // the quality scale still applies below the cap
     expect(effectivePixelRatio(10000, 10000, 2, 1)).toBe(0.5);              // never below 0.5
   });
 });

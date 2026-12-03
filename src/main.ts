@@ -948,7 +948,7 @@ class App implements MenuHost {
   canResume() { return this.started && !this.sim.aircraft.crashed; }
   applyWeather(w: WeatherSettings) { this.weather = w; this.sim.setWeather(w); this.hud?.toast('Weather applied'); }
   /** Sharpness: the quality scale times the automatic scale, held to a pixel budget (a 4.5K iMac would otherwise draw about 6 million pixels). */
-  private autoScale = new AutoScale(38, 56, 8, 0.8);
+  private autoScale = new AutoScale(38, 56, 8, 0.65);
   private fpsEma = 60; private highLod = false; private highBlend = 0; private menuFrame = 0;
   private applyPixelRatio() {
     this.renderer.setPixelRatio(effectivePixelRatio(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.graphics.renderScale * this.autoScale.scale));

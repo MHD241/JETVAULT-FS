@@ -2,6 +2,7 @@
 // (and some scattered trees in gardens / built-up edges), re-centred as the camera moves. Heavy by design.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { World } from '../world/world';
 import { LC } from '../world/world';
@@ -11,6 +12,15 @@ const hash = (a: number, b: number, s = 0) => {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
+function paint(g: THREE.BufferGeometry, r: number, gr: number, b: number) {
+  const ng = g.index ? g.toNonIndexed() : g, n = ng.getAttribute('position').count, c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { c[i * 3] = r; c[i * 3 + 1] = gr; c[i * 3 + 2] = b; }
+  ng.setAttribute('color', new THREE.BufferAttribute(c, 3)); ng.deleteAttribute('uv'); return ng;
+}
+
+/** Trees nearer than this get the detailed model; farther ones are simple cones and blobs (about 15 times fewer triangles). */
+const NEAR_TREES = 600;
+
 export class Forest {
   readonly group = new THREE.Group();
   count = 0;
@@ -20,6 +30,7 @@ export class Forest {
   private conifer: THREE.BufferGeometry; private broad: THREE.BufferGeometry;
   private aerial: (sh: { vertexShader: string; fragmentShader: string }) => void;
   private texMat: THREE.MeshLambertMaterial | null = null;
+  private farConifer: THREE.BufferGeometry; private farBroad: THREE.BufferGeometry;
 
   constructor(private world: World, private radius = 3200, private step = 9) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -37,6 +48,14 @@ export class Forest {
     mat.onBeforeCompile = this.aerial;
     this.mat = mat;
     this.conifer = new THREE.BufferGeometry(); this.broad = new THREE.BufferGeometry();
+    const trunk = () => paint(new THREE.CylinderGeometry(0.22, 0.38, 3.4, 5).translate(0, 1.7, 0), 0.22, 0.16, 0.10);
+    this.farConifer = mergeGeometries([trunk(),
+      paint(new THREE.ConeGeometry(2.6, 6.5, 7).translate(0, 5.6, 0), 0.06, 0.14, 0.08),
+      paint(new THREE.ConeGeometry(2.0, 5.5, 7).translate(0, 8.9, 0), 0.05, 0.13, 0.07),
+      paint(new THREE.ConeGeometry(1.3, 4.5, 7).translate(0, 12.0, 0), 0.045, 0.12, 0.065)])!;
+    this.farBroad = mergeGeometries([trunk(),
+      paint(new THREE.IcosahedronGeometry(3.6, 1).scale(1, 0.85, 1).translate(0, 7.0, 0), 0.10, 0.19, 0.06),
+      paint(new THREE.IcosahedronGeometry(2.4, 1).translate(1.6, 8.6, 0.8), 0.12, 0.22, 0.07)])!;
     this.group.name = 'forest';
     // "Tree low poly lowpoly" by 00amza (CC BY 4.0): replaces the plain cone / blob trees once it has loaded
     if (typeof document !== 'undefined') new GLTFLoader().load('./models/tree.glb', (g) => {
@@ -101,12 +120,13 @@ export class Forest {
 
   /** Re-centre when the camera has moved far enough. */
   update(cam: THREE.Vector3) {
-    if (!this.texMat) return;   // the tree model has not loaded yet
     if (Math.hypot(cam.x - this.cx, cam.z - this.cz) < 450) return;
     this.cx = cam.x; this.cz = cam.z;
     for (const m of this.meshes) { this.group.remove(m); m.dispose(); }
     this.meshes = [];
     const cs: THREE.Matrix4[] = [], bs: THREE.Matrix4[] = [], cc: THREE.Color[] = [], bc: THREE.Color[] = [];
+    const fcs: THREE.Matrix4[] = [], fbs: THREE.Matrix4[] = [], fcc: THREE.Color[] = [], fbc: THREE.Color[] = [];
+    const nearOk = !!this.texMat, N2 = NEAR_TREES * NEAR_TREES;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const R = this.radius, st = this.step, E0 = cam.x, N0 = -cam.z, r2 = R * R;
     const i0 = Math.floor((E0 - R) / st), i1 = Math.floor((E0 + R) / st), j0 = Math.floor((N0 - R) / st), j1 = Math.floor((N0 + R) / st);
@@ -131,12 +151,14 @@ export class Forest {
         : hue < 0.6 ? new THREE.Color(t, t * 0.96, t * 0.82)                   // olive
         : hue < 0.82 ? new THREE.Color(t * 1.04, t * 0.98, t * 0.76)           // warm yellow-green
         : new THREE.Color(t * 0.88, t * 0.92, t * 0.84);                        // dark muted
-      if (kind) { cs.push(m4.clone()); cc.push(col); } else { bs.push(m4.clone()); bc.push(col); }
+      const near = nearOk && (e - E0) ** 2 + (n - N0) ** 2 < N2;
+      if (near) { if (kind) { cs.push(m4.clone()); cc.push(col); } else { bs.push(m4.clone()); bc.push(col); } }
+      else if (kind) { fcs.push(m4.clone()); fcc.push(col); } else { fbs.push(m4.clone()); fbc.push(col); }
     }
-    this.count = cs.length + bs.length;
-    for (const [geo, ms, cols] of [[this.conifer, cs, cc], [this.broad, bs, bc]] as const) {
-      if (!ms.length) continue;
-      const im = new THREE.InstancedMesh(geo, this.texMat ?? this.mat, ms.length);
+    this.count = cs.length + bs.length + fcs.length + fbs.length;
+    for (const [geo, ms, cols, mat] of [[this.conifer, cs, cc, this.texMat], [this.broad, bs, bc, this.texMat], [this.farConifer, fcs, fcc, this.mat], [this.farBroad, fbs, fbc, this.mat]] as const) {
+      if (!ms.length || !mat) continue;
+      const im = new THREE.InstancedMesh(geo, mat, ms.length);
       ms.forEach((mm, k) => { im.setMatrixAt(k, mm); im.setColorAt(k, cols[k]); });
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = true;
       im.castShadow = true; im.receiveShadow = true;
