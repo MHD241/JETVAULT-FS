@@ -34,6 +34,9 @@ export async function buildPack(base: string, id: string, doubleSided = false): 
 }
 
 
+const WHEEL_ANGLE_N = { value: 0 }, WHEEL_ANGLE_M = { value: 0 };
+const WHEEL_MATS = new Set(['Material.034', 'Material.035', 'Material.036', 'Material.037', 'Material.039', 'Material.040', 'Material.043', 'Material.044', 'Material.045', 'Material.046', 'Material.047', 'Material.048', 'Material.049', 'Material.050', 'Material.055']);
+
 /** Glossy clear-coated paint, dark glossy glass and (for the plain white A320) an invented livery painted in the shader. */
 function upgradeMaterial(mat: THREE.MeshStandardMaterial, m: MatMeta, glass: boolean, id: string): THREE.Material {
   const lum = 0.2126 * mat.color.r + 0.7152 * mat.color.g + 0.0722 * mat.color.b;
@@ -43,6 +46,20 @@ function upgradeMaterial(mat: THREE.MeshStandardMaterial, m: MatMeta, glass: boo
   if (textured || lum > 0.8) { p.roughness = 0.28; p.metalness = Math.min(0.35, m.metal); p.clearcoat = 0.9; p.clearcoatRoughness = 0.12; p.envMapIntensity = 1.5; }
   else if (lum < 0.06) { p.roughness = 0.12; p.metalness = 0; p.clearcoat = 0.6; p.clearcoatRoughness = 0.1; p.envMapIntensity = 0.9; }   // windows, black trim
   else { p.roughness = 0.4; p.metalness = Math.max(0.3, m.metal); p.clearcoat = 0.3; p.envMapIntensity = 1.2; }
+  if (id === 'a320' && WHEEL_MATS.has(m.name)) {
+    // wheels and tyres spin: vertices near the wheel axis turn about the lateral axis with the flight model's wheel angle
+    const nose = m.name === 'Material.034' || m.name === 'Material.035' || m.name === 'Material.036' || m.name === 'Material.037';
+    const cx = nose ? 13.7 : 1.1, cz = nose ? 3.4 : 3.2, R = nose ? 0.6 : 0.75;
+    p.onBeforeCompile = (sh) => {
+      sh.uniforms.uWA = nose ? WHEEL_ANGLE_N : WHEEL_ANGLE_M;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWA;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          { vec2 d = vec2(transformed.x - ${cx.toFixed(2)}, transformed.z - ${cz.toFixed(2)});
+            if (length(d) < ${R.toFixed(2)}) { float c = cos(uWA), s = sin(uWA); transformed.x = ${cx.toFixed(2)} + d.x * c - d.y * s; transformed.z = ${cz.toFixed(2)} + d.x * s + d.y * c; } }`);
+    };
+    p.customProgramCacheKey = () => 'a320wheel' + (nose ? 'n' : 'm');
+    return p;
+  }
   if (id === 'a320' && !textured && lum > 0.8) {
     // invented livery (no real airline): dark blue fin and engine lips, a blue cheat line under the windows, grey belly
     const fin = m.name === 'Material.033';
@@ -109,8 +126,9 @@ export class AirlinerModel {
   /** The nose landing light (same behaviour as the 737's): on while the landing-light switch and the battery are on, brighter at night. The model is otherwise static. */
   private lightReady = false;
   private t = 0;
-  update(_ac: Aircraft, c: FlightControls, dt: number, night: number) {
+  update(ac: Aircraft, c: FlightControls, dt: number, night: number) {
     this.t += dt;
+    if (this.id === 'a320') { WHEEL_ANGLE_N.value = -(ac.gearStates[0]?.wheelAngle ?? 0); WHEEL_ANGLE_M.value = -(((ac.gearStates[1]?.wheelAngle ?? 0) + (ac.gearStates[2]?.wheelAngle ?? 0)) / 2); }
     const pow = c.masterBattery, strobe = c.strobes && pow && (this.t % 1.2) < 0.07, beacon = c.beacon && pow && (this.t % 1.0) < 0.12;
     for (const L of this.lights) L.pts.visible = L.kind === 'nav' ? c.navLights && pow : L.kind === 'strobe' ? strobe : beacon;
     if (!this.lightReady) {
